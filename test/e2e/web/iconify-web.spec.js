@@ -84,3 +84,41 @@ test('renders the fallback and reports an Iconify API error without crashing', a
   );
   expect(browserErrors).toEqual([]);
 });
+
+test('follows a changed name between bundled and remote icons', async ({ page }) => {
+  const browserErrors = captureUnexpectedBrowserErrors(page);
+  let requestCount = 0;
+
+  await page.route(iconifyRequest, async route => {
+    requestCount += 1;
+    await route.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify({
+        prefix: 'e2e',
+        icons: { web: { body: '<path d="M0 0h3v3z" />', width: 3, height: 3 } }
+      })
+    });
+  });
+
+  await page.goto('/?fixture=switch');
+
+  const svg = page.getByTestId('switched-icon').locator('svg');
+  const show = name => page.getByRole('button', { name }).click();
+
+  await expect(svg).toHaveAttribute('viewBox', '0 0 1 1');
+  await show('e2e:off');
+  await expect(svg).toHaveAttribute('viewBox', '0 0 2 2');
+  await show('e2e:web');
+  await expect(svg).toHaveAttribute('viewBox', '0 0 3 3');
+  await show('e2e:on');
+  await expect(svg).toHaveAttribute('viewBox', '0 0 1 1');
+  await show('e2e:web');
+  await expect(svg).toHaveAttribute('viewBox', '0 0 3 3');
+
+  // Once for each change, though every load renders again with new callbacks.
+  await expect(page.getByTestId('loaded-names')).toHaveText(
+    'e2e:on e2e:off e2e:web e2e:on e2e:web'
+  );
+  expect(requestCount).toBe(1);
+  expect(browserErrors).toEqual([]);
+});

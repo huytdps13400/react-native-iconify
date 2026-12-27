@@ -9,6 +9,19 @@ export default defineConfig({
   root: fixtureDirectory,
   plugins: [
     {
+      // Stands in for the icons a release build bundles.
+      name: 'bundle-fixture-icons',
+      enforce: 'pre',
+      load(id) {
+        if (id === path.resolve(repositoryRoot, 'lib/bundled-icons.generated.js')) {
+          return `exports.BUNDLED_ICONS = {
+            'e2e:on': { name: 'e2e:on', body: '<path d="M0 0h1v1z" />', width: 1, height: 1 },
+            'e2e:off': { name: 'e2e:off', body: '<path d="M0 0h2v2z" />', width: 2, height: 2 }
+          };`;
+        }
+      }
+    },
+    {
       name: 'transform-compiled-package-jsx',
       enforce: 'pre',
       async transform(code, id) {

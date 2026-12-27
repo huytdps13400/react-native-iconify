@@ -6,7 +6,7 @@
  * Based on Iconify web component architecture
  */
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useRef, useState, useMemo } from "react";
 import {
   View,
   ActivityIndicator,
@@ -17,7 +17,7 @@ import {
 // import { SvgXml } from "react-native-svg";
 import { loadIcon } from "../api";
 import { createCache, TurboCache } from "../cache";
-import type { IconifyIconProps, IconState } from "./types";
+import type { IconifyIconProps } from "./types";
 import type { IconData } from "../api/types";
 
 // Lazy-loaded SvgXml component
@@ -64,16 +64,30 @@ function loadBundledIcons() {
 
 BUNDLED_ICONS = loadBundledIcons();
 
+// Icons already loaded in this session, so switching back to one is instant.
+const loadedIcons = new Map<string, IconData>();
+
 // Lazy cache initialization to avoid Hermes freezing during module loading
 // The cache is created on first use, not at module load time
-let cache: TurboCache<IconData> | null = null;
+// null once the native module turned out to be missing
+let cache: TurboCache<IconData> | null | undefined;
 
-function getCache(): TurboCache<IconData> {
-  if (!cache) {
-    cache = createCache<IconData>({
-      maxSize: 1000,
-      defaultTTL: 24 * 60 * 60 * 1000, // 24 hours
-    });
+function getCache(): TurboCache<IconData> | null {
+  if (cache === undefined) {
+    try {
+      cache = createCache<IconData>({
+        maxSize: 1000,
+        defaultTTL: 24 * 60 * 60 * 1000, // 24 hours
+      });
+    } catch (err) {
+      cache = null;
+      if (__DEV__) {
+        console.warn(
+          "[Iconify] No persistent cache, icons are kept for this session only.",
+          err
+        );
+      }
+    }
   }
   return cache;
 }
@@ -121,6 +135,8 @@ function mergeStyles(
   return [base, extra];
 }
 
+type LoadResult = { name: string; icon?: IconData; error?: Error };
+
 type Transform = { scaleX?: number; scaleY?: number; rotate?: string };
 
 /**
@@ -152,27 +168,27 @@ export function IconifyIcon({
 }: IconifyIconProps) {
   // Check bundled icons SYNCHRONOUSLY for instant rendering
   // This avoids the loading spinner flash for bundled icons
-  const bundledIcon = BUNDLED_ICONS[name];
+  const readyIcon = BUNDLED_ICONS[name] ?? loadedIcons.get(name) ?? null;
 
-  // Use separate state variables instead of object to avoid Hermes freezing
-  // Start with loading=false to avoid flash - we only show loading on cache MISS
-  // For bundled icons, we have data immediately
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
-  const [iconData, setIconData] = useState<IconData | null>(
-    bundledIcon || null
-  );
-  // Track if we've checked cache yet (to show placeholder instead of nothing)
-  const [cacheChecked, setCacheChecked] = useState(!!bundledIcon);
+  // What loading `name` led to. It holds for that name only: after `name`
+  // changes, the result of the previous one must not be rendered.
+  const [result, setResult] = useState<LoadResult | null>(null);
+  const current = result?.name === name ? result : null;
 
-  // Load icon data (only for non-bundled icons)
+  const iconData = readyIcon ?? current?.icon ?? null;
+  const error = iconData ? null : current?.error ?? null;
+  const loading = !iconData && !error && current !== null;
+
+  // The callbacks are read when they are called, so passing new functions on
+  // every render does not load the icon again.
+  const callbacks = useRef({ onLoad, onError });
   useEffect(() => {
-    // Skip if already have bundled icon
-    if (bundledIcon) {
-      if (__DEV__) {
-        console.log(`[IconifyIcon] ⚡ BUNDLED HIT for "${name}" (0ms)`);
-      }
-      onLoad?.();
+    callbacks.current = { onLoad, onError };
+  });
+
+  useEffect(() => {
+    if (BUNDLED_ICONS[name] || loadedIcons.has(name)) {
+      callbacks.current.onLoad?.();
       return;
     }
 
@@ -180,47 +196,31 @@ export function IconifyIcon({
 
     async function loadIconData() {
       try {
-        // Don't set loading=true yet - check cache first to avoid flash
-        setError(null);
-
-        const startTime = Date.now();
         const cacheKey = getCacheKey(name);
 
         // Priority 1: Try the platform cache
         // Check cache BEFORE showing loading indicator
-        const cached = await getCache().get(cacheKey);
+        let icon = (await getCache()?.get(cacheKey)) ?? null;
 
-        // Mark cache as checked (for render logic)
-        if (!cancelled) {
-          setCacheChecked(true);
+        if (!icon) {
+          // Cache miss - NOW show loading indicator
+          if (!cancelled) {
+            setResult({ name });
+          }
+
+          // Priority 2: Fetch from API
+          icon = await loadIcon(name);
+
+          // A cache that cannot save must not hide an icon that has loaded
+          getCache()
+            ?.set(cacheKey, icon)
+            .catch(() => {});
         }
 
-        if (cached && !cancelled) {
-          const loadTime = Date.now() - startTime;
-
-          setLoading(false);
-          setIconData(cached);
-          onLoad?.();
-          return;
-        }
-
-        // Cache miss - NOW show loading indicator
+        loadedIcons.set(name, icon);
         if (!cancelled) {
-          setLoading(true);
-          setIconData(null);
-        }
-
-        // Priority 2: Fetch from API
-        const fetchedIconData: IconData = await loadIcon(name);
-        const fetchTime = Date.now() - startTime;
-
-        // Save to the platform cache
-        await getCache().set(cacheKey, fetchedIconData);
-
-        if (!cancelled) {
-          setLoading(false);
-          setIconData(fetchedIconData);
-          onLoad?.();
+          setResult({ name, icon });
+          callbacks.current.onLoad?.();
         }
       } catch (err) {
         if (!cancelled) {
@@ -230,9 +230,8 @@ export function IconifyIcon({
             `[IconifyIcon] ❌ Error loading "${name}":`,
             error.message
           );
-          setLoading(false);
-          setError(error);
-          onError?.(error);
+          setResult({ name, error });
+          callbacks.current.onError?.(error);
         }
       }
     }
@@ -242,7 +241,7 @@ export function IconifyIcon({
     return () => {
       cancelled = true;
     };
-  }, [name, bundledIcon, onLoad, onError]);
+  }, [name]);
 
   // Build SVG XML when icon data is loaded
   const xml = useMemo(() => {
@@ -273,7 +272,7 @@ export function IconifyIcon({
 
   // While checking cache (before cache result), show placeholder to avoid layout shift
   // This is different from loading - we only show ActivityIndicator on cache MISS
-  if (!cacheChecked && !iconData) {
+  if (!iconData && !current) {
     if (fallback) {
       return <>{fallback}</>;
     }
