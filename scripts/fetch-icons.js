@@ -231,10 +231,10 @@ async function fetchIcons(iconNames, options = {}) {
  * Fetch every visible icon name in a collection, for safelist glob expansion
  * ("mdi:weather-*"). Cached in .iconify-cache/collection-<prefix>.json.
  */
-async function fetchCollectionIcons(prefix, hostIndex = 0) {
+async function fetchCollectionIcons(prefix, hostIndex = 0, useCache = true) {
   const cacheFile = path.join(CACHE_DIR, `collection-${prefix}.json`);
 
-  if (fs.existsSync(cacheFile)) {
+  if (useCache && fs.existsSync(cacheFile)) {
     try {
       return JSON.parse(fs.readFileSync(cacheFile, 'utf-8'));
     } catch (err) {
@@ -274,7 +274,7 @@ async function fetchCollectionIcons(prefix, hostIndex = 0) {
           resolve(result);
         } catch (err) {
           if (hostIndex < API_HOSTS.length - 1) {
-            fetchCollectionIcons(prefix, hostIndex + 1).then(resolve).catch(reject);
+            fetchCollectionIcons(prefix, hostIndex + 1, useCache).then(resolve).catch(reject);
           } else {
             reject(new Error(`Failed to list collection "${prefix}": ${err.message}`));
           }
@@ -282,7 +282,7 @@ async function fetchCollectionIcons(prefix, hostIndex = 0) {
       });
     }).on('error', (err) => {
       if (hostIndex < API_HOSTS.length - 1) {
-        fetchCollectionIcons(prefix, hostIndex + 1).then(resolve).catch(reject);
+        fetchCollectionIcons(prefix, hostIndex + 1, useCache).then(resolve).catch(reject);
       } else {
         reject(err);
       }
