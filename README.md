@@ -115,6 +115,17 @@ export default function App() {
 }
 ```
 
+### Icon name suggestions
+
+Your editor can suggest icon names in `name="..."`. Name the collections you want:
+
+```bash
+npx @huymobile/react-native-iconify types mdi lucide
+```
+
+This writes `iconify-icons.d.ts` to your project. Without collections, it uses the ones your
+app already has icons from. Names outside the list are still accepted.
+
 ### Finding Icons
 
 Browse and search icons at **[icon-sets.iconify.design](https://icon-sets.iconify.design/)**

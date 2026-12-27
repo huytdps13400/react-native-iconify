@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `npx @huymobile/react-native-iconify types mdi lucide` makes editors suggest icon names
 - `npx @huymobile/react-native-iconify migrate` replaces `@expo/vector-icons` with
   `IconifyIcon`, and lists the icons it leaves alone
 - `IconifyIcon` passes other `View` props, such as `accessibilityLabel`, to its container
