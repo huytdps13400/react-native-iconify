@@ -14,8 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `IconifyIcon`, and lists the icons it leaves alone
 - `IconifyIcon` passes other `View` props, such as `accessibilityLabel`, to its container
 
+### Changed
+
+- Icons that appear together are fetched with one request per collection instead of one
+  each, both in the app and when bundling for a release
+
 ### Fixed
 
+- `loadIcons` always failed, because it never asked for the icons themselves
 - Icons that Iconify stores as a flipped copy, such as `fa:chevron-right`, pointed the wrong way
 - Bundled icons from collections without dimensions, such as `bi`, were too small
 - An icon kept showing the previous icon when `name` changed to a bundled one, as in
