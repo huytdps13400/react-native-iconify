@@ -31,6 +31,8 @@ test('loads bi:globe when the Iconify response omits dimensions', async () => {
   assert.deepEqual(icon, {
     name: 'bi:globe',
     body,
+    left: 0,
+    top: 0,
     width: 16,
     height: 16
   });

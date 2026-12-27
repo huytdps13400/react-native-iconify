@@ -49,19 +49,18 @@ export interface IconifyConfig {
 }
 
 /**
+ * Fields an icon, an alias or a whole collection can set in Iconify JSON.
+ * `rotate` counts quarter turns.
+ */
+export type IconifyIconFields = Partial<Omit<IconData, 'name'>>;
+
+/**
  * Raw icon data from Iconify API response
  */
-export interface IconifyAPIResponse {
+export interface IconifyAPIResponse extends IconifyIconFields {
   prefix: string;
-  icons: Record<string, Partial<IconData>>;
-  aliases?: Record<string, { parent: string } | string>;
-  width?: number;
-  height?: number;
-  left?: number;
-  top?: number;
-  rotate?: number;
-  hFlip?: boolean;
-  vFlip?: boolean;
+  icons: Record<string, IconifyIconFields>;
+  aliases?: Record<string, IconifyIconFields & { parent: string }>;
 }
 
 /**

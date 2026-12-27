@@ -15,9 +15,10 @@ const DEFAULT_CONFIG: IconifyConfig = {
 };
 
 /**
- * Cache version for key generation
+ * Cache version for key generation. Raise it when the stored icon data changes,
+ * so icons an earlier version saved on the device are fetched again.
  */
-const CACHE_VERSION = '1';
+const CACHE_VERSION = '2';
 
 /**
  * Generate consistent cache key for an icon

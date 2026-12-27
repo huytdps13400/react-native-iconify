@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { resolveIcon } = require('../lib/api/resolve.js');
 
 const CACHE_DIR = path.join(process.cwd(), '.iconify-cache');
 const CACHE_MANIFEST = path.join(CACHE_DIR, 'manifest.json');
@@ -63,8 +64,9 @@ function saveCacheManifest(manifest) {
  * Get cache file path for icon
  */
 function getCacheFilePath(iconName) {
-  const safeName = iconName.replace(':', '-');
-  return path.join(CACHE_DIR, `${safeName}.json`);
+  // v2: flips, rotations and default sizes are applied before saving
+  const safeName = iconName.replace(':', '.');
+  return path.join(CACHE_DIR, `${safeName}.v2.json`);
 }
 
 /**
@@ -116,23 +118,7 @@ async function fetchFromAPI(iconName, hostIndex = 0) {
       res.on('end', () => {
         try {
           const json = JSON.parse(data);
-          let iconData = json.icons?.[name];
-
-          // Handle aliases (e.g., mdi:settings -> mdi:cog)
-          if (!iconData && json.aliases?.[name]) {
-            const alias = json.aliases[name];
-            const parentName = alias.parent;
-            iconData = json.icons?.[parentName];
-
-            if (iconData) {
-              // Merge alias properties with parent icon
-              iconData = {
-                ...iconData,
-                ...alias,
-                body: iconData.body, // Always use parent's body
-              };
-            }
-          }
+          const iconData = resolveIcon(json, name);
 
           if (!iconData) {
             // Try next host if available
@@ -145,13 +131,7 @@ async function fetchFromAPI(iconName, hostIndex = 0) {
             return;
           }
 
-          resolve({
-            body: iconData.body,
-            width: iconData.width || json.width || 24,
-            height: iconData.height || json.height || 24,
-            left: iconData.left || 0,
-            top: iconData.top || 0,
-          });
+          resolve(iconData);
         } catch (err) {
           reject(new Error(`Failed to parse response for ${iconName}: ${err.message}`));
         }
