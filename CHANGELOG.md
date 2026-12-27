@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `npx @huymobile/react-native-iconify migrate` replaces `@expo/vector-icons` with
+  `IconifyIcon`, and lists the icons it leaves alone
+- `IconifyIcon` passes other `View` props, such as `accessibilityLabel`, to its container
+
 ### Fixed
 
+- Icons that Iconify stores as a flipped copy, such as `fa:chevron-right`, pointed the wrong way
+- Bundled icons from collections without dimensions, such as `bi`, were too small
 - An icon kept showing the previous icon when `name` changed to a bundled one, as in
   `name={active ? 'mdi:check' : 'mdi:close'}` in a release build
 - An inline `onLoad` that set state caused an endless render loop; the callbacks no longer
