@@ -2,6 +2,8 @@
 
 > 200,000+ icons for React Native and Web with platform-aware caching
 
+[Where an icon comes from, and the decisions behind this library](https://huytran.cv/open-source/react-native-iconify/)
+
 [![npm version](https://img.shields.io/npm/v/@huymobile/react-native-iconify)](https://www.npmjs.com/package/@huymobile/react-native-iconify)
 [![npm downloads](https://img.shields.io/npm/dm/@huymobile/react-native-iconify)](https://www.npmjs.com/package/@huymobile/react-native-iconify)
 [![license](https://img.shields.io/npm/l/@huymobile/react-native-iconify)](https://www.npmjs.com/package/@huymobile/react-native-iconify)
@@ -430,3 +432,7 @@ npx react-native start --reset-cache
 - [react-native-svg](https://github.com/software-mansion/react-native-svg) - SVG rendering for React Native
 - [SDWebImage](https://github.com/SDWebImage/SDWebImage) - iOS image caching
 - [Glide](https://github.com/bumptech/glide) - Android image caching
+
+---
+
+Made by [Huy Tran](https://huytran.cv), a React Native developer.
