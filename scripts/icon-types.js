@@ -5,7 +5,6 @@
 
 const fs = require('fs');
 const path = require('path');
-const { fetchCollectionIcons } = require('./fetch-icons');
 const { scanProject } = require('./scan-icons');
 
 const FILE_NAME = 'iconify-icons.d.ts';
@@ -30,11 +29,18 @@ ${sets.join('')}  }
 `;
 }
 
+/** The names Iconify has now, not the ones cached by an earlier build. */
+function fetchCurrentNames(prefix) {
+  // Loaded here because it needs the built library
+  const { fetchCollectionIcons } = require('./fetch-icons');
+  return fetchCollectionIcons(prefix, 0, false);
+}
+
 async function runTypes({
   prefixes = [],
   cwd = process.cwd(),
   log = console.log,
-  fetchNames = (prefix) => fetchCollectionIcons(prefix, 0, false),
+  fetchNames = fetchCurrentNames,
   scan = scanProject,
 }) {
   const wrong = prefixes.find((prefix) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(prefix));
