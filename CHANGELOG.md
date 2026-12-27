@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Icons that appear together are fetched with one request per collection instead of one
+  each, both in the app and when bundling for a release
+
 ### Fixed
 
+- `loadIcons` always failed, because it never asked for the icons themselves
 - An icon kept showing the previous icon when `name` changed to a bundled one, as in
   `name={active ? 'mdi:check' : 'mdi:close'}` in a release build
 - An inline `onLoad` that set state caused an endless render loop; the callbacks no longer

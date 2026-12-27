@@ -1,6 +1,6 @@
-import type { IconData, IconifyAPIResponse } from './types';
+import type { IconData } from './types';
 import { IconifyAPIError } from './types';
-import { fetchIconData } from './fetch';
+import { queueIcon } from './queue';
 import { resolveIcon } from './resolve';
 
 /**
@@ -71,45 +71,22 @@ export function parseIconData(raw: unknown, iconName?: string): IconData {
 }
 
 /**
- * Extract icon from API response
- * @param response - Iconify API response
- * @param iconName - Full icon name (e.g., "mdi:home")
- * @returns Icon data
- */
-function extractIconFromResponse(
-  response: IconifyAPIResponse,
-  iconName: string
-): IconData {
-  const parts = iconName.split(':');
-  if (parts.length !== 2) {
-    throw new IconifyAPIError(
-      `Invalid icon name format: ${iconName}`,
-      'PARSE_ERROR'
-    );
-  }
-
-  const [prefix, name] = parts;
-
-  const icon = resolveIcon(response, name);
-  if (!icon) {
-    throw new IconifyAPIError(
-      `Icon "${name}" not found in prefix "${prefix}"`,
-      'NOT_FOUND'
-    );
-  }
-
-  return parseIconData({ name: iconName, ...icon }, iconName);
-}
-
-/**
- * Load a single icon from Iconify API
+ * Load a single icon from Iconify API. Icons asked for at about the same time
+ * share a request.
  * @param iconName - Full icon name (e.g., "mdi:home")
  * @returns Icon data
  */
 export async function loadIcon(iconName: string): Promise<IconData> {
   try {
-    const response = await fetchIconData(iconName);
-    return extractIconFromResponse(response, iconName);
+    const { response, name, prefix } = await queueIcon(iconName);
+    const icon = resolveIcon(response, name);
+    if (!icon) {
+      throw new IconifyAPIError(
+        `Icon "${name}" not found in prefix "${prefix}"`,
+        'NOT_FOUND'
+      );
+    }
+    return parseIconData({ name: iconName, ...icon }, iconName);
   } catch (error) {
     if (error instanceof IconifyAPIError) {
       throw error;
@@ -123,53 +100,11 @@ export async function loadIcon(iconName: string): Promise<IconData> {
 }
 
 /**
- * Load multiple icons from Iconify API
+ * Load multiple icons from Iconify API, with one request per collection.
+ * Rejects if any of them cannot be loaded.
  * @param iconNames - Array of icon names
  * @returns Array of icon data (in same order as input)
  */
 export async function loadIcons(iconNames: string[]): Promise<IconData[]> {
-  // Group icons by prefix for efficient fetching
-  const byPrefix = new Map<string, string[]>();
-
-  for (const name of iconNames) {
-    const parts = name.split(':');
-    if (parts.length !== 2) {
-      throw new IconifyAPIError(
-        `Invalid icon name format: ${name}`,
-        'PARSE_ERROR'
-      );
-    }
-
-    const [prefix, iconName] = parts;
-    if (!byPrefix.has(prefix)) {
-      byPrefix.set(prefix, []);
-    }
-    byPrefix.get(prefix)!.push(name);
-  }
-
-  // Fetch all prefixes in parallel
-  const prefixPromises = Array.from(byPrefix.keys()).map(async (prefix) => {
-    const response = await fetchIconData(`${prefix}:_`); // Fetch prefix metadata
-    return { prefix, response };
-  });
-
-  const responses = await Promise.all(prefixPromises);
-  const responseMap = new Map(
-    responses.map(({ prefix, response }) => [prefix, response])
-  );
-
-  // Extract icons in original order
-  return iconNames.map((name) => {
-    const [prefix] = name.split(':');
-    const response = responseMap.get(prefix);
-
-    if (!response) {
-      throw new IconifyAPIError(
-        `Failed to fetch prefix: ${prefix}`,
-        'NETWORK_ERROR'
-      );
-    }
-
-    return extractIconFromResponse(response, name);
-  });
+  return Promise.all(iconNames.map(loadIcon));
 }

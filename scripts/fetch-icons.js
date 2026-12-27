@@ -13,6 +13,9 @@ const { resolveIcon } = require('../lib/api/resolve.js');
 
 const CACHE_DIR = path.join(process.cwd(), '.iconify-cache');
 const CACHE_MANIFEST = path.join(CACHE_DIR, 'manifest.json');
+
+/** Icons per request when bundling */
+const BATCH_SIZE = 50;
 const API_BASE = 'https://api.iconify.design';
 
 // API hosts for redundancy
@@ -97,55 +100,76 @@ function saveToCache(iconName, iconData) {
 }
 
 /**
+ * Fetch several icons of one collection in a single request, trying the next
+ * host when one fails. Returns the Iconify JSON response.
+ */
+async function fetchBatch(prefix, names) {
+  const query = names.map(encodeURIComponent).join(',');
+  let lastError;
+
+  for (const host of API_HOSTS) {
+    try {
+      return await getJson(`${host}/${prefix}.json?icons=${query}`);
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError;
+}
+
+function getJson(url) {
+  return new Promise((resolve, reject) => {
+    https.get(url, (res) => {
+      let data = '';
+      res.on('data', chunk => data += chunk);
+      res.on('error', reject);
+      res.on('end', () => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`HTTP ${res.statusCode} from ${url}`));
+          return;
+        }
+        try {
+          resolve(JSON.parse(data));
+        } catch (err) {
+          reject(new Error(`Invalid response from ${url}: ${err.message}`));
+        }
+      });
+    }).on('error', reject);
+  });
+}
+
+/**
  * Fetch icon from Iconify API
  */
-async function fetchFromAPI(iconName, hostIndex = 0) {
+async function fetchFromAPI(iconName) {
   const [prefix, name] = iconName.split(':');
 
   if (!prefix || !name) {
     throw new Error(`Invalid icon name: ${iconName}`);
   }
 
-  const host = API_HOSTS[hostIndex] || API_HOSTS[0];
-  const url = `${host}/${prefix}.json?icons=${name}`;
+  const iconData = resolveIcon(await fetchBatch(prefix, [name]), name);
+  if (!iconData) {
+    throw new Error(`Icon "${iconName}" not found`);
+  }
+  return iconData;
+}
 
-  return new Promise((resolve, reject) => {
-    https.get(url, (res) => {
-      let data = '';
+/** Group icon names into requests: one collection each, at most BATCH_SIZE icons. */
+function toBatches(iconNames) {
+  const byPrefix = new Map();
+  for (const iconName of iconNames) {
+    const prefix = iconName.split(':')[0];
+    byPrefix.set(prefix, [...(byPrefix.get(prefix) || []), iconName]);
+  }
 
-      res.on('data', chunk => data += chunk);
-
-      res.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          const iconData = resolveIcon(json, name);
-
-          if (!iconData) {
-            // Try next host if available
-            if (hostIndex < API_HOSTS.length - 1) {
-              console.log(`   Retrying ${iconName} on different host...`);
-              fetchFromAPI(iconName, hostIndex + 1).then(resolve).catch(reject);
-              return;
-            }
-            reject(new Error(`Icon "${iconName}" not found`));
-            return;
-          }
-
-          resolve(iconData);
-        } catch (err) {
-          reject(new Error(`Failed to parse response for ${iconName}: ${err.message}`));
-        }
-      });
-    }).on('error', (err) => {
-      // Try next host if available
-      if (hostIndex < API_HOSTS.length - 1) {
-        console.log(`   Retrying ${iconName} on different host...`);
-        fetchFromAPI(iconName, hostIndex + 1).then(resolve).catch(reject);
-      } else {
-        reject(err);
-      }
-    });
-  });
+  const batches = [];
+  for (const [prefix, names] of byPrefix) {
+    for (let i = 0; i < names.length; i += BATCH_SIZE) {
+      batches.push({ prefix, iconNames: names.slice(i, i + BATCH_SIZE) });
+    }
+  }
+  return batches;
 }
 
 /**
@@ -188,30 +212,43 @@ async function fetchIcons(iconNames, options = {}) {
     let fetched = 0;
     let failed = 0;
 
-    for (const iconName of toFetch) {
+    for (const { prefix, iconNames: batch } of toBatches(toFetch)) {
+      // Small delay to avoid rate limiting
+      if (fetched + failed > 0) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+
+      let response = null;
+      let requestError = null;
       try {
+        response = await fetchBatch(prefix, batch.map(iconName => iconName.slice(prefix.length + 1)));
+      } catch (err) {
+        requestError = err;
+      }
+
+      for (const iconName of batch) {
         if (onProgress) {
           onProgress({ current: fetched + failed + 1, total: toFetch.length, iconName });
         }
 
-        // Small delay to avoid rate limiting
-        if (fetched + failed > 0) {
-          await new Promise(resolve => setTimeout(resolve, 100));
+        try {
+          const iconData = response && resolveIcon(response, iconName.slice(prefix.length + 1));
+          if (!iconData) {
+            throw requestError || new Error(`Icon "${iconName}" not found`);
+          }
+          results[iconName] = iconData;
+
+          // Save to cache
+          saveToCache(iconName, iconData);
+          manifest.icons[iconName] = {
+            fetchedAt: new Date().toISOString(),
+          };
+
+          fetched++;
+        } catch (err) {
+          console.error(`   ❌ Failed to fetch ${iconName}: ${err.message}`);
+          failed++;
         }
-
-        const iconData = await fetchFromAPI(iconName);
-        results[iconName] = iconData;
-
-        // Save to cache
-        saveToCache(iconName, iconData);
-        manifest.icons[iconName] = {
-          fetchedAt: new Date().toISOString(),
-        };
-
-        fetched++;
-      } catch (err) {
-        console.error(`   ❌ Failed to fetch ${iconName}: ${err.message}`);
-        failed++;
       }
     }
 

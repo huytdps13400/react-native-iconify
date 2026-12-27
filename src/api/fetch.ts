@@ -34,7 +34,7 @@ export function getCacheKey(iconName: string): string {
  * @param iconName - Full icon name (e.g., "mdi:home")
  * @returns Object with prefix and name
  */
-function parseIconName(iconName: string): { prefix: string; name: string } {
+export function parseIconName(iconName: string): { prefix: string; name: string } {
   const parts = iconName.split(':');
   if (parts.length !== 2) {
     throw new IconifyAPIError(
@@ -79,7 +79,7 @@ async function fetchWithTimeout(
  * Fetch icon data from a single host
  * @param host - API host URL
  * @param prefix - Icon prefix
- * @param iconName - Icon name (without prefix)
+ * @param names - Icon names (without prefix)
  * @param timeout - Request timeout
  * @param signal - Optional abort signal
  * @returns Icon API response
@@ -87,11 +87,11 @@ async function fetchWithTimeout(
 async function fetchFromHost(
   host: string,
   prefix: string,
-  iconName: string,
+  names: string[],
   timeout: number,
   signal?: AbortSignal
 ): Promise<IconifyAPIResponse> {
-  const url = `${host}/${prefix}.json?icons=${iconName}`;
+  const url = `${host}/${prefix}.json?icons=${names.map(encodeURIComponent).join(',')}`;
 
   try {
     const response = await fetchWithTimeout(url, timeout, signal);
@@ -141,7 +141,18 @@ export async function fetchIconData(
   options: FetchOptions = {}
 ): Promise<IconifyAPIResponse> {
   const { prefix, name } = parseIconName(iconName);
+  return fetchCollectionIcons(prefix, [name], options);
+}
 
+/**
+ * Fetch several icons of one collection in a single request. Icons the
+ * collection does not have are left out of the response.
+ */
+export async function fetchCollectionIcons(
+  prefix: string,
+  names: string[],
+  options: FetchOptions = {}
+): Promise<IconifyAPIResponse> {
   const config = {
     hosts: options.hosts || DEFAULT_CONFIG.hosts,
     timeout: options.timeout || DEFAULT_CONFIG.timeout,
@@ -160,7 +171,7 @@ export async function fetchIconData(
         const data = await fetchFromHost(
           host,
           prefix,
-          name,
+          names,
           config.timeout,
           options.signal
         );
