@@ -1,8 +1,7 @@
 import type { IconData, IconifyAPIResponse } from './types';
 import { IconifyAPIError } from './types';
 import { fetchIconData } from './fetch';
-
-const DEFAULT_ICON_SIZE = 16;
+import { resolveIcon } from './resolve';
 
 /**
  * Parse and validate icon data from API response
@@ -91,40 +90,15 @@ function extractIconFromResponse(
 
   const [prefix, name] = parts;
 
-  // Resolve alias if exists
-  let resolvedName = name;
-  if (response.aliases && response.aliases[name]) {
-    const alias = response.aliases[name];
-    if (typeof alias === 'object' && alias.parent) {
-      resolvedName = alias.parent;
-    }
-  }
-
-  // Check if icon exists in response
-  if (!response.icons || !response.icons[resolvedName]) {
+  const icon = resolveIcon(response, name);
+  if (!icon) {
     throw new IconifyAPIError(
       `Icon "${name}" not found in prefix "${prefix}"`,
       'NOT_FOUND'
     );
   }
 
-  const rawIcon = response.icons[resolvedName];
-
-  // Merge with default values from response
-  const iconData = {
-    name: iconName,
-    body: rawIcon.body || '',
-    width: rawIcon.width ?? response.width ?? DEFAULT_ICON_SIZE,
-    height: rawIcon.height ?? response.height ?? DEFAULT_ICON_SIZE,
-    left: rawIcon.left ?? response.left,
-    top: rawIcon.top ?? response.top,
-    rotate: rawIcon.rotate ?? response.rotate,
-    hFlip: rawIcon.hFlip ?? response.hFlip,
-    vFlip: rawIcon.vFlip ?? response.vFlip
-  };
-
-  // Validate the merged data
-  return parseIconData(iconData, iconName);
+  return parseIconData({ name: iconName, ...icon }, iconName);
 }
 
 /**

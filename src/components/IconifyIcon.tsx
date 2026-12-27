@@ -15,7 +15,7 @@ import {
 } from "react-native";
 // Lazy-load SvgXml to avoid Bridgeless mode initialization issues
 // import { SvgXml } from "react-native-svg";
-import { loadIcon } from "../api";
+import { getCacheKey, loadIcon } from "../api";
 import { createCache, TurboCache } from "../cache";
 import type { IconifyIconProps } from "./types";
 import type { IconData } from "../api/types";
@@ -90,13 +90,6 @@ function getCache(): TurboCache<IconData> | null {
     }
   }
   return cache;
-}
-
-/**
- * Generate cache key for icon
- */
-function getCacheKey(iconName: string): string {
-  return `icon:${iconName}`;
 }
 
 /**
