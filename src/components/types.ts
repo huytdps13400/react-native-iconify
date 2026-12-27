@@ -1,8 +1,9 @@
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { ColorValue, StyleProp, ViewProps, ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
 import type { IconData } from '../api/types';
 
-export interface IconifyIconProps {
+/** Other View props, such as accessibilityLabel, go to the container. */
+export interface IconifyIconProps extends Omit<ViewProps, 'children' | 'style'> {
   /** Icon name in format: "prefix:icon-name" (e.g., "mdi:home") */
   name: string;
 
@@ -10,7 +11,7 @@ export interface IconifyIconProps {
   size?: number;
 
   /** Icon color */
-  color?: string;
+  color?: ColorValue;
 
   /** Custom style for the container View */
   style?: StyleProp<ViewStyle>;

@@ -158,6 +158,7 @@ export function IconifyIcon({
   onError,
   fallback,
   testID,
+  ...viewProps
 }: IconifyIconProps) {
   // Check bundled icons SYNCHRONOUSLY for instant rendering
   // This avoids the loading spinner flash for bundled icons
@@ -272,6 +273,7 @@ export function IconifyIcon({
     // Show empty placeholder with same dimensions (no spinner)
     return (
       <View
+        {...viewProps}
         style={[{ width: size, height: size }, style]}
         testID={testID ? `${testID}-checking` : undefined}
       />
@@ -287,6 +289,7 @@ export function IconifyIcon({
   if (loading) {
     return (
       <View
+        {...viewProps}
         style={[
           {
             width: size,
@@ -312,6 +315,7 @@ export function IconifyIcon({
   if (error) {
     return (
       <View
+        {...viewProps}
         style={[{ width: size, height: size }, style]}
         testID={testID ? `${testID}-error` : undefined}
       />
@@ -339,7 +343,11 @@ export function IconifyIcon({
   const SvgXmlComponent = getSvgXml();
 
   return (
-    <View style={[{ width: size, height: size }, mergedStyle]} testID={testID}>
+    <View
+      {...viewProps}
+      style={[{ width: size, height: size }, mergedStyle]}
+      testID={testID}
+    >
       <SvgXmlComponent {...svgProps} />
     </View>
   );

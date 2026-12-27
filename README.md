@@ -130,6 +130,42 @@ Examples:
 
 ---
 
+## Migrating from @expo/vector-icons
+
+Run this in your app. It lists what would change, and changes nothing yet:
+
+```bash
+npx @huymobile/react-native-iconify migrate
+```
+
+Then apply it, to the whole app or to one folder:
+
+```bash
+npx @huymobile/react-native-iconify migrate src --write
+```
+
+```diff
+-import { Ionicons } from '@expo/vector-icons';
++import { IconifyIcon } from '@huymobile/react-native-iconify';
+
+-<Ionicons name={active ? 'home' : 'home-outline'} size={24} color="tomato" />
++<IconifyIcon name={active ? 'ion:home' : 'ion:home-outline'} size={24} color="tomato" />
+```
+
+Only icons that will look the same are changed. The rest stay on `@expo/vector-icons`,
+and are listed with their line and the reason:
+
+- the name is decided at runtime, as in `name={item.icon}`
+- a prop `IconifyIcon` does not have, such as `onPress`, or spread props
+- an icon inside a `<Text>`, or one sized or coloured through `style`
+- `Ionicons.Button`, `getImageSource` and `typeof Ionicons`
+- an icon Iconify does not have, which includes all of Zocial
+
+Names were matched against `@expo/vector-icons` 15. They are also checked with the Iconify
+API, so the command needs a connection.
+
+---
+
 ## API
 
 ### IconifyIcon Props
