@@ -6,6 +6,7 @@
 // Main component
 export { IconifyIcon } from './components/IconifyIcon';
 export type { IconifyIconProps } from './components/types';
+export type { IconName, IconifyIconSets } from './icon-names';
 
 // API utilities
 export {

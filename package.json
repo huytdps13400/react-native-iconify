@@ -6,6 +6,9 @@
   "module": "lib/index.js",
   "types": "lib/index.d.ts",
   "react-native": "lib/index.js",
+  "bin": {
+    "react-native-iconify": "scripts/cli.js"
+  },
   "browser": {
     "./lib/cache/native.js": "./lib/cache/native.web.js"
   },
@@ -70,6 +73,7 @@
     "react-native-svg": ">=13.0.0"
   },
   "devDependencies": {
+    "@babel/parser": "^7.28.5",
     "@playwright/test": "^1.62.1",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.3.7",

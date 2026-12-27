@@ -115,6 +115,17 @@ export default function App() {
 }
 ```
 
+### Icon name suggestions
+
+Your editor can suggest icon names in `name="..."`. Name the collections you want:
+
+```bash
+npx @huymobile/react-native-iconify types mdi lucide
+```
+
+This writes `iconify-icons.d.ts` to your project. Without collections, it uses the ones your
+app already has icons from. Names outside the list are still accepted.
+
 ### Finding Icons
 
 Browse and search icons at **[icon-sets.iconify.design](https://icon-sets.iconify.design/)**
@@ -127,6 +138,42 @@ Examples:
 - `feather:settings` - Feather Icons
 - `lucide:camera` - Lucide Icons
 - `ph:heart` - Phosphor Icons
+
+---
+
+## Migrating from @expo/vector-icons
+
+Run this in your app. It lists what would change, and changes nothing yet:
+
+```bash
+npx @huymobile/react-native-iconify migrate
+```
+
+Then apply it, to the whole app or to one folder:
+
+```bash
+npx @huymobile/react-native-iconify migrate src --write
+```
+
+```diff
+-import { Ionicons } from '@expo/vector-icons';
++import { IconifyIcon } from '@huymobile/react-native-iconify';
+
+-<Ionicons name={active ? 'home' : 'home-outline'} size={24} color="tomato" />
++<IconifyIcon name={active ? 'ion:home' : 'ion:home-outline'} size={24} color="tomato" />
+```
+
+Only icons that will look the same are changed. The rest stay on `@expo/vector-icons`,
+and are listed with their line and the reason:
+
+- the name is decided at runtime, as in `name={item.icon}`
+- a prop `IconifyIcon` does not have, such as `onPress`, or spread props
+- an icon inside a `<Text>`, or one sized or coloured through `style`
+- `Ionicons.Button`, `getImageSource` and `typeof Ionicons`
+- an icon Iconify does not have, which includes all of Zocial
+
+Names were matched against `@expo/vector-icons` 15. They are also checked with the Iconify
+API, so the command needs a connection.
 
 ---
 
