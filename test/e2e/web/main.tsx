@@ -59,6 +59,34 @@ function ErrorFixture() {
   );
 }
 
+// The callbacks are new functions on every render, and onLoad causes one.
+function SwitchFixture() {
+  const [name, setName] = useState('e2e:on');
+  const [loaded, setLoaded] = useState<string[]>([]);
+
+  return (
+    <View>
+      <IconifyIcon
+        name={name}
+        testID="switched-icon"
+        onLoad={() => setLoaded(names => [...names, name])}
+        onError={() => {}}
+      />
+      <Text testID="loaded-names">{loaded.join(' ')}</Text>
+      {['e2e:on', 'e2e:off', 'e2e:web'].map(next => (
+        <button key={next} type="button" onClick={() => setName(next)}>
+          {next}
+        </button>
+      ))}
+    </View>
+  );
+}
+
 const fixture = new URLSearchParams(window.location.search).get('fixture');
 const root = createRoot(document.getElementById('root')!);
-root.render(fixture === 'error' ? <ErrorFixture /> : <SuccessFixture />);
+const fixtures: Record<string, React.ReactElement> = {
+  error: <ErrorFixture />,
+  success: <SuccessFixture />,
+  switch: <SwitchFixture />
+};
+root.render(fixtures[fixture ?? 'success']);
